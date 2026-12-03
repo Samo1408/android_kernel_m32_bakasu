@@ -3,7 +3,7 @@ name: M325FV Kernel
 on:
   push:
     branches:
-      - common
+      - finasu
     tags:
       - 'v*'
   workflow_dispatch:
@@ -59,8 +59,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base_tag="$(git -C KernelSU describe --tags --abbrev=0)"
-          count="$(git -C KernelSU rev-list --count HEAD)"
+          base_tag="$(git -C FinaSU describe --tags --abbrev=0)"
+          count="$(git -C FinaSU rev-list --count HEAD)"
           code="$((30700 + count))"
           . scripts/aosp_clang14.conf
           tag="${base_tag}-${code}-aosp${AOSP_CLANG_VERSION%%.*}"
@@ -71,7 +71,7 @@ jobs:
             tag="${tag}-$(git rev-parse --short=10 HEAD)"
           fi
           echo "release_tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "BakaSU release tag: $tag"
+          echo "FinaSU release tag: $tag"
 
       - name: Install build dependencies
         shell: bash
@@ -117,9 +117,9 @@ jobs:
 
           echo "AK3_DIR=$ak3" >> "$GITHUB_ENV"
           echo "ANYKERNEL_RESOLVED_COMMIT=$resolved" >> "$GITHUB_ENV"
-      - name: Check unmodified BakaSU source
-        shell: bash
-        run: sh scripts/prepare_bakasu.sh --check --loose
+     # - name: Check unmodified BakaSU source
+       # shell: bash
+      #  run: sh scripts/prepare_bakasu.sh --check --loose
 
       
       - name: Show build metadata
@@ -128,8 +128,8 @@ jobs:
           set -euo pipefail
           echo "Kernel commit : $(git rev-parse HEAD)"
           echo "Kernel branch : ${GITHUB_REF_NAME}"
-          echo "BakaSU SHA  : $(git -C KernelSU rev-parse HEAD)"
-          echo "BakaSU desc : $(git -C KernelSU describe --tags --always --dirty)"
+          echo "BakaSU SHA  : $(git -C FinaSU rev-parse HEAD)"
+          echo "BakaSU desc : $(git -C FinaSU describe --tags --always --dirty)"
           echo "AnyKernel SHA : $ANYKERNEL_RESOLVED_COMMIT"
           echo "Disk before build:"
           df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
@@ -153,13 +153,6 @@ jobs:
           "$TOOLCHAIN/bin/llvm-readelf" -h "$OUT_DIR/drivers/kernelsu/preinit/runner.elf" \
             > "$OUT_DIR/runner-elf-header.txt"
           grep -q 'AArch64' "$OUT_DIR/runner-elf-header.txt"
-          sh scripts/prepare_bakasu.sh --check
-          test -s "$OUT_DIR/drivers/kernelsu/feature/.module_blacklist.o.cmd"
-          if grep -q 'KSU_COMPAT_HAS_INSMOD_HOOK' \
-            "$OUT_DIR/drivers/kernelsu/feature/.module_blacklist.o.cmd"; then
-            echo '::error::Unexpected BakaSU kernel-module blacklist integration'
-            exit 1
-          fi
           "$TOOLCHAIN/bin/llvm-nm" --defined-only "$OUT_DIR/vmlinux" \
             > "$OUT_DIR/bakasu-symbols.txt"
           for symbol in ksu_setup_preinit_file ksu_preinit_runner_start ksu_preinit_runner_end \
@@ -180,11 +173,11 @@ jobs:
           fi
           "$TOOLCHAIN/bin/llvm-strings" "$OUT_DIR/arch/arm64/boot/Image" \
             > "$OUT_DIR/kernel-strings.txt"
-          ksu_version="$(git -C KernelSU describe --tags --abbrev=0)-$(git -C KernelSU rev-parse --short=8 HEAD)"
+          ksu_version="$(git -C FinaSU describe --tags --abbrev=0)-$(git -C KernelSU rev-parse --short=8 HEAD)"
           grep -Fx -- "$ksu_version" "$OUT_DIR/kernel-strings.txt"
           if grep -Fx -- "$ksu_version-dirty" \
             "$OUT_DIR/kernel-strings.txt"; then
-            echo '::error::BakaSU version unexpectedly contains -dirty'
+            echo '::error::FinaSU version unexpectedly contains -dirty'
             exit 1
           fi
           grep -q '^CONFIG_NOMOUNT=y$' "$OUT_DIR/.config"
@@ -225,9 +218,9 @@ jobs:
           
           kernel_sha="$(git rev-parse HEAD)"
           kernel_short="$(git rev-parse --short=10 HEAD)"
-          ksu_sha="$(git -C KernelSU rev-parse HEAD)"
-          ksu_desc="$(git -C KernelSU describe --tags --always)"
-          ksu_count="$(git -C KernelSU rev-list --count HEAD)"
+          ksu_sha="$(git -C FinaSU rev-parse HEAD)"
+          ksu_desc="$(git -C FinaSU describe --tags --always)"
+          ksu_count="$(git -C FinaSU rev-list --count HEAD)"
           ksu_code="$((30700 + ksu_count))"
           susfs="$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)"/\1/p' include/linux/susfs.h | head -n1)"
           kernel_release="$(cat "$OUT_DIR/include/config/kernel.release")"
@@ -259,7 +252,7 @@ jobs:
           cp "$OUT_DIR/bakasu-source.txt" "$PACKAGE_DIR/bakasu-source.txt"
           cp "$OUT_DIR/toolchain-source.txt" "$PACKAGE_DIR/toolchain-source.txt"
 
-          echo "ARTIFACT_NAME=A325N-BakaSU-$kernel_short" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=M32-FinaSU-$kernel_short" >> "$GITHUB_ENV"
           echo "ZIP_NAME=$(basename "$zip_path")" >> "$GITHUB_ENV"
 
           echo '--- build-info.txt ---'
